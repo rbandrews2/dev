@@ -45,7 +45,7 @@ export async function processStripeEvent(event, deps) {
         amountCents: Number(metadata.subscription_amount_cents), interval: metadata.subscription_interval,
         intervalCount: Number(metadata.subscription_interval_count), description: metadata.subscription_description,
         firstBillingDate: metadata.subscription_first_billing_date || undefined,
-        referenceTimestamp: object.created, source: 'checkout-payment-intent'
+        edition: metadata.edition, referenceTimestamp: object.created, source: 'checkout-payment-intent'
       });
     }
     return { processed: true };

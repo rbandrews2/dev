@@ -660,3 +660,17 @@ button[type=submit]:enabled:hover { background: #ffe555; }
 .indemnity p { font-size: .94rem; line-height: 1.65; color: #eee; }
 .indemnity label { cursor: pointer; line-height: 1.45; }
 .app-shell footer { padding: 24px; text-align: center; color: #ffd400; background: #101010; font-size: .9rem; }
+
+.editions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:12px; }
+.edition { grid-template-columns:20px 1fr; align-items:center; padding:18px 14px; border:1px solid #555; border-radius:10px; background:#151515; cursor:pointer; }
+.edition input { width:17px; min-height:17px; margin:0; accent-color:#ffd400; }
+.edition:has(:checked) { border-color:#ffd400; background:#282305; }
+.edition span,.edition small { grid-column:2; }
+.edition span { font-size:1.25rem; color:#ffd400; }
+.edition small { font-weight:500; font-size:.95rem; }
+.secure-note { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; }
+.secure-note p { grid-column:2; margin:0; line-height:1.5; font-size:.95rem; }
+.summary .recurring-summary { background:#fff4bc; border-color:#ac9000; color:#171717; padding:16px; }
+.summary .recurring-summary small { color:#383310; }
+.summary .recurring-summary strong { font-size:1.35rem; }
+.form-flow > .field-grid label:last-child { grid-column:1/-1; }

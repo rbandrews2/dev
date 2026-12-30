@@ -34,6 +34,31 @@ const business = {
   currency: "usd"
 };
 
+const editions = [
+  { name: "Work Zone OS Core Edition", purchase: 9900, monthly: 5900 },
+  { name: "Work Zone OS Enterprise Edition", purchase: 99900, monthly: 24900 }
+];
+
+function renewalDate() {
+  const date = new Date();
+  const day = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() + 2, 0);
+  date.setUTCDate(Math.min(day, date.getUTCDate()));
+  return date.toISOString().slice(0, 10);
+}
+
+function validateEdition(data, subscription) {
+  const plan = editions.find(item => item.name === data.description);
+  if (!recurringDefaults().enabled || !plan || data.amountCents !== plan.purchase + plan.monthly ||
+      data.withdrawalDate !== new Date().toISOString().slice(0,10) ||
+      (subscription && (!subscription.enabled || subscription.amountCents !== plan.monthly ||
+        subscription.interval !== "month" || subscription.intervalCount !== 1 ||
+        subscription.firstBillingDate !== renewalDate()))) {
+    throw Object.assign(new Error("Please refresh and review your edition and billing terms."), {status: 400});
+  }
+  return plan;
+}
+
 const authorizationSchema = z.object({
   customerName: z.string().trim().min(2).max(120),
   customerEmail: z.string().trim().email().max(160),
@@ -64,13 +89,13 @@ const intentSchema = z.discriminatedUnion("paymentFlow", [
   checkoutDetailsSchema.extend({
     paymentFlow: z.literal("standard"),
     authorizationId: z.string().uuid().optional(),
-    subscription: subscriptionRequestSchema.optional()
+    subscription: subscriptionRequestSchema
   }),
   checkoutDetailsSchema.partial().extend({
     paymentFlow: z.literal("ach"),
     indemnificationAccepted: z.literal(true),
     authorizationId: z.string().uuid(),
-    subscription: subscriptionRequestSchema.optional()
+    subscription: subscriptionRequestSchema
   })
 ]);
 
@@ -186,7 +211,7 @@ async function createStripeSubscriptionFromSavedPaymentMethod(stripeClient, inpu
   await ensurePaymentMethodAttached(stripeClient, input.paymentMethodId, input.stripeCustomerId);
 
   const configuredPriceId = process.env.STRIPE_SUBSCRIPTION_PRICE_ID || "";
-  const priceId = input.priceId || configuredPriceId;
+  const priceId = input.priceId || (input.edition ? "" : configuredPriceId);
   const price = priceId ? await stripeClient.prices.retrieve(priceId) : null;
   if (price && (!price.active || !price.recurring || !price.unit_amount)) {
     throw Object.assign(new Error('The selected recurring price is unavailable.'), {status: 400});
@@ -343,13 +368,15 @@ app.get("/api/checkout/config", (_req, res) => {
       label: process.env.SERVICE_FEE_LABEL || "Processing fee",
       amountCents: feeCents()
     },
-    recurring: recurringDefaults()
+    editions, renewalDate: renewalDate(),
+    recurring: { enabled: recurringDefaults().enabled }
   });
 });
 
 app.post("/api/checkout/authorization", async (req, res, next) => {
   try {
     const parsed = authorizationSchema.parse(req.body);
+    validateEdition(parsed);
     if (parsed.withdrawalDate !== new Date().toISOString().slice(0, 10)) {
       return res.status(400).json({error: 'This checkout initiates payment today. Future debit scheduling is not available.'});
     }
@@ -387,6 +414,11 @@ app.post("/api/checkout/create-payment-intent", async (req, res, next) => {
     }
 
     const checkout = auth || parsed;
+    const plan = validateEdition(checkout, parsed.subscription);
+    if (auth && (auth.customerEmail !== parsed.customerEmail || auth.description !== parsed.description ||
+        auth.totalCents !== plan.purchase + plan.monthly + feeCents())) {
+      return res.status(400).json({error: "Please review the bank authorization again."});
+    }
     if (auth && auth.withdrawalDate > new Date().toISOString().slice(0, 10)) {
       return res.status(409).json({error: 'This authorization has a future debit date; payment cannot be initiated yet.'});
     }
@@ -398,7 +430,7 @@ app.post("/api/checkout/create-payment-intent", async (req, res, next) => {
       ? await getOrCreateStripeCustomer(stripeClient, checkout)
       : undefined;
     const subscriptionAmountCents = subscription?.amountCents || recurringDefaults().amountCents;
-    const subscriptionDescription = subscription?.description || recurringDefaults().label;
+    const subscriptionDescription = plan.name + " maintenance and updates";
     const paymentIntentParams = {
       amount: auth ? auth.totalCents : parsed.amountCents + feeCents(),
       currency: business.currency,
@@ -410,6 +442,7 @@ app.post("/api/checkout/create-payment-intent", async (req, res, next) => {
       metadata: {
         source: "checkout-superior",
         payment_flow: parsed.paymentFlow,
+        edition: plan.name,
         indemnification_version: "wzos-2026-v1",
         indemnification_accepted_at: new Date().toISOString(),
         authorization_id: auth?.id || "",
