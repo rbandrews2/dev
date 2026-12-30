@@ -82,7 +82,7 @@ button.secondary {
   gap: 20px;
   min-height: 100vh;
   padding: clamp(24px, 5vw, 64px);
-  background: linear-gradient(180deg, #f6f6f6 0%, #d7d7d7 100%);
+  background: #ffd400;
   color: #171717;
 }
 
@@ -243,15 +243,15 @@ select:focus {
 }
 
 .choice-card.selected {
-  border-color: #5eead4;
-  background: #082f2d;
+  border-color: #ffd400;
+  background: #282305;
 }
 
 .choice-card input {
   width: 18px;
   min-height: 18px;
   margin: 2px 0 0;
-  accent-color: #0f766e;
+  accent-color: #ffd400;
 }
 
 .choice-card strong,
@@ -279,7 +279,7 @@ select:focus {
 }
 
 .authorization-copy[role="dialog"] {
-  border-color: #5eead4;
+  border-color: #ffd400;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.36);
 }
 
@@ -336,8 +336,8 @@ select:focus {
 }
 
 .check-row input:checked {
-  background: #0f766e;
-  border-color: #5eead4;
+  background: #ffd400;
+  border-color: #ffd400;
 }
 
 .check-row input:checked::after {
@@ -350,7 +350,7 @@ select:focus {
 }
 
 .check-row input:focus {
-  outline: 3px solid rgba(94, 234, 212, 0.32);
+  outline: 3px solid rgba(255, 212, 0, 0.32);
   outline-offset: 2px;
 }
 
@@ -644,3 +644,19 @@ select:focus {
     width: 100%;
   }
 }
+
+.checkout-header h1, .panel .eyebrow, .indemnity h3 { color: #ffd400; }
+.checkout-header::before {
+  content: ""; display: block; width: 94px; height: 9px; margin-bottom: 20px;
+  background: repeating-linear-gradient(-55deg,#ffd400 0 9px,transparent 9px 14px);
+}
+.summary .line-item { border-color: #17171766; }
+.summary .total { background: #101010; color: #ffd400; padding: 18px; border-radius: 8px; }
+button[type=submit] { background: #ffd400; color: #111; }
+button[type=submit]:enabled:hover { background: #ffe555; }
+.check-row input:checked::after { border-color: #111; }
+.indemnity { padding: 20px; border: 1px solid #444; border-radius: 10px; background: #151515; }
+.indemnity h3 { margin: 0; }
+.indemnity p { font-size: .94rem; line-height: 1.65; color: #eee; }
+.indemnity label { cursor: pointer; line-height: 1.45; }
+.app-shell footer { padding: 24px; text-align: center; color: #ffd400; background: #101010; font-size: .9rem; }

@@ -30,7 +30,7 @@ const stripe = stripeKey
   : null;
 
 const business = {
-  name: "Luxury Choice Inc.",
+  name: "Work Zone OS",
   currency: "usd"
 };
 
@@ -41,6 +41,7 @@ const authorizationSchema = z.object({
   amountCents: z.number().int().min(50).max(5000000),
   withdrawalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   description: z.string().trim().min(2).max(180),
+  indemnificationAccepted: z.literal(true),
   signatureAccepted: z.literal(true),
   authorizationVersion: z.enum(["superior-ach-card-auth-v1", "superior-ach-bank-auth-v2"])
 });
@@ -67,6 +68,7 @@ const intentSchema = z.discriminatedUnion("paymentFlow", [
   }),
   checkoutDetailsSchema.partial().extend({
     paymentFlow: z.literal("ach"),
+    indemnificationAccepted: z.literal(true),
     authorizationId: z.string().uuid(),
     subscription: subscriptionRequestSchema.optional()
   })
@@ -408,6 +410,8 @@ app.post("/api/checkout/create-payment-intent", async (req, res, next) => {
       metadata: {
         source: "checkout-superior",
         payment_flow: parsed.paymentFlow,
+        indemnification_version: "wzos-2026-v1",
+        indemnification_accepted_at: new Date().toISOString(),
         authorization_id: auth?.id || "",
         authorization_version: auth?.authorizationVersion || "",
         customer_name: checkout.customerName,
@@ -553,5 +557,5 @@ if (isProduction || existsSync(distPath)) {
 }
 
 app.listen(port, () => {
-  console.log(`Luxury Choice Inc. checkout server listening on http://localhost:${port}`);
+  console.log(`Work Zone OS checkout server listening on http://localhost:${port}`);
 });

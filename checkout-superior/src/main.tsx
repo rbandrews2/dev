@@ -55,6 +55,7 @@ type AuthorizationForm = {
   subscriptionAmount: string;
   subscriptionInterval: "day" | "week" | "month" | "year";
   subscriptionFirstBillingDate: string;
+  indemnificationAccepted: boolean;
   signatureAccepted: boolean;
 };
 
@@ -70,6 +71,7 @@ const defaultForm: AuthorizationForm = {
   subscriptionAmount: "250.00",
   subscriptionInterval: "month",
   subscriptionFirstBillingDate: nextMonthDate(),
+  indemnificationAccepted: false,
   signatureAccepted: false
 };
 
@@ -148,6 +150,7 @@ function App() {
 
   async function submitCheckout(event: FormEvent) {
     event.preventDefault();
+    if (!form.indemnificationAccepted) return;
     setError("");
     setSubmitting(true);
 
@@ -165,6 +168,7 @@ function App() {
             amountCents: subtotalCents,
             withdrawalDate: form.withdrawalDate,
             description: form.description,
+            indemnificationAccepted: form.indemnificationAccepted,
             signatureAccepted: form.signatureAccepted,
             authorizationVersion: "superior-ach-bank-auth-v2"
           })
@@ -182,6 +186,7 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paymentFlow: form.paymentFlow,
+          indemnificationAccepted: form.indemnificationAccepted,
           authorizationId: authorizationId || undefined,
           customerName: form.customerName,
           customerEmail: form.customerEmail,
@@ -276,9 +281,9 @@ function App() {
                 options={{
                   clientSecret,
                   appearance: {
-                    theme: "stripe",
+                    theme: "night",
                     variables: {
-                      colorPrimary: "#0f766e",
+                      colorPrimary: "#ffd400",
                       borderRadius: "6px",
                       fontFamily: "Arial, Helvetica, sans-serif"
                     }
@@ -521,7 +526,7 @@ function AuthorizationStep(props: {
       <div className="authorization-copy" role="dialog" aria-labelledby="ach-authorization-heading">
         <h3 id="ach-authorization-heading">ACH debit authorization</h3>
         <p>
-          I authorize Luxury Choice Inc. to initiate an electronic ACH debit from the bank
+          I authorize Work Zone OS to initiate an electronic ACH debit from the bank
           account I provide through Stripe in the amount of <strong>{money(totalCents)}</strong> when
           I submit payment today for{" "}
           {form.description || "the agreed transaction"}. This authorization includes the agreed
@@ -529,7 +534,7 @@ function AuthorizationStep(props: {
           {config.fee.amountCents > 0 ? ` plus ${money(config.fee.amountCents)} for ${config.fee.label}` : ""}.
         </p>
         <p>
-          I further authorize Luxury Choice Inc. to initiate ACH debits for any future
+          I further authorize Work Zone OS to initiate ACH debits for any future
           amounts that I separately agree to pay for subscriptions, renewals, services, or related
           account obligations, and to initiate ACH credits to the same account for refunds,
           reversals, adjustments, or verification deposits and withdrawals used to confirm account
@@ -620,6 +625,17 @@ function AuthorizationStep(props: {
 
       {error && <Notice tone="error" text={error} />}
 
+      <section className="indemnity" aria-labelledby="indemnity-title">
+        <h3 id="indemnity-title">Indemnification</h3>
+        <p id="indemnity-text">By completing this purchase, downloading, or accessing any software, you agree to indemnify, defend, and hold harmless Molecular Project Development LLC DBA Work Zone OS, its officers, directors, employees, agents, affiliates, licensors, and suppliers from and against any and all claims, liabilities, damages, losses, costs, expenses, or fees (including reasonable attorneys' fees) arising from or relating to: (a) your purchase, download, installation, use, or misuse of any mobile or desktop applications, software, or digital products obtained through this website; (b) any data, content, or files you process, store, or transmit using our applications; (c) your violation of our Terms of Service, End User License Agreement (EULA), or any applicable law or regulation; or (d) your infringement of any intellectual property, privacy, or other rights of any third party. Molecular Project Development LLC DBA Work Zone OS reserves the right, at its own expense, to assume the exclusive defense and control of any matter otherwise subject to indemnification by you, in which event you agree to cooperate fully with Molecular Project Development LLC DBA Work Zone OS in asserting any available defenses.</p>
+        <label className="check-row">
+          <input type="checkbox" required aria-describedby="indemnity-text"
+            checked={form.indemnificationAccepted}
+            onChange={(event) => update("indemnificationAccepted", event.target.checked)} />
+          <span>I agree to the indemnification terms above (required).</span>
+        </label>
+      </section>
+
       <div className="button-row">
         <button type="button" className="secondary" onClick={onStop}>
           Discontinue
@@ -627,6 +643,7 @@ function AuthorizationStep(props: {
         <button
           type="submit"
           disabled={
+            !form.indemnificationAccepted ||
             submitting ||
             subtotalCents < 50 ||
             (form.paymentFlow === "ach" && !form.signatureAccepted) ||
@@ -688,7 +705,7 @@ function PaymentStep({
       {error && <Notice tone="error" text={error} />}
       <button type="submit" disabled={!stripe || paying}>
         {paying ? <Loader2 className="spin" size={18} /> : <LockKeyhole size={18} />}
-        Submit secure payment
+        Complete purchase
       </button>
     </form>
   );
@@ -780,7 +797,7 @@ function renderBrandLogo(brand: string) {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="app-shell">{children}</div>;
+  return <div className="app-shell">{children}<footer>© 2026 Molecular Project Development LLC</footer></div>;
 }
 
 function Notice({ tone, text }: { tone: "error" | "success"; text: string }) {
