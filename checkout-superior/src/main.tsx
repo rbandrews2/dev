@@ -668,7 +668,7 @@ function Summary(props: {
         </div>
       <div className="secure-note">
         <LockKeyhole size={22} /><strong>Secure payment with Stripe</strong>
-        <p>Stripe encrypts your payment details. We do not store full card or bank account numbers on our servers. We retain contact and billing records for your subscription.</p>
+        <p>Stripe encrypts your payment details. We do not store your banking information on our servers. We retain contact and billing records for your subscription.</p>
       </div>
       <div className="method-list">
         <PaymentMethodLogo brand="visa" label="Visa" />
