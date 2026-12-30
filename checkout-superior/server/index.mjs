@@ -335,9 +335,9 @@ app.get("/api/checkout/config", (_req, res) => {
     publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || "",
     business,
     policies: {
-      privacyUrl: process.env.PRIVACY_POLICY_URL || "https://superiorllc.org/privacy-policy",
-      termsUrl: process.env.TERMS_URL || "https://superiorllc.org/dependency",
-      refundUrl: process.env.REFUND_POLICY_URL || ""
+      privacyUrl: "https://molecularapps.org/#privacy",
+      termsUrl: "https://molecularapps.org/#terms",
+      refundUrl: "https://molecularapps.org/#refunds"
     },
     fee: {
       label: process.env.SERVICE_FEE_LABEL || "Processing fee",
