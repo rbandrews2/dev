@@ -5,11 +5,7 @@ import { loadStripe, Stripe } from "@stripe/stripe-js";
 import {
   AlertCircle,
   BadgeCheck,
-  Building2,
-  CalendarDays,
   CheckCircle2,
-  DollarSign,
-  FileText,
   Landmark,
   Loader2,
   LockKeyhole,
@@ -24,9 +20,6 @@ type Config = {
   publishableKey: string;
   business: {
     name: string;
-    address: string;
-    supportEmail: string;
-    supportPhone: string;
     currency: string;
   };
   policies: {
@@ -38,13 +31,9 @@ type Config = {
     label: string;
     amountCents: number;
   };
-  recurring: {
-    enabled: boolean;
-    label: string;
-    amountCents: number;
-    interval: "day" | "week" | "month" | "year";
-    intervalCount: number;
-  };
+  editions: {name: string; purchase: number; monthly: number}[];
+  renewalDate: string;
+  recurring: {enabled: boolean};
 };
 
 type AuthorizationForm = {
@@ -59,6 +48,7 @@ type AuthorizationForm = {
   subscriptionAmount: string;
   subscriptionInterval: "day" | "week" | "month" | "year";
   subscriptionFirstBillingDate: string;
+  indemnificationAccepted: boolean;
   signatureAccepted: boolean;
 };
 
@@ -66,14 +56,15 @@ const defaultForm: AuthorizationForm = {
   customerName: "",
   customerEmail: "",
   customerPhone: "",
-  amount: "250.00",
+  amount: "0",
   withdrawalDate: new Date().toISOString().slice(0, 10),
-  description: "Professional consultation services",
+  description: "",
   paymentFlow: "standard",
   subscriptionEnabled: false,
-  subscriptionAmount: "250.00",
+  subscriptionAmount: "0",
   subscriptionInterval: "month",
   subscriptionFirstBillingDate: nextMonthDate(),
+  indemnificationAccepted: false,
   signatureAccepted: false
 };
 
@@ -133,8 +124,10 @@ function App() {
         setConfig(data);
         setForm((current) => ({
           ...current,
-          subscriptionAmount: (data.recurring.amountCents / 100).toFixed(2),
-          subscriptionInterval: data.recurring.interval
+          description: data.editions[0].name,
+          amount: String((data.editions[0].purchase + data.editions[0].monthly) / 100),
+          subscriptionAmount: String(data.editions[0].monthly / 100),
+          subscriptionFirstBillingDate: data.renewalDate
         }));
         if (data.publishableKey) setStripePromise(loadStripe(data.publishableKey));
       })
@@ -152,6 +145,7 @@ function App() {
 
   async function submitCheckout(event: FormEvent) {
     event.preventDefault();
+    if (!form.indemnificationAccepted || !form.subscriptionEnabled || !config?.recurring.enabled) return;
     setError("");
     setSubmitting(true);
 
@@ -169,6 +163,7 @@ function App() {
             amountCents: subtotalCents,
             withdrawalDate: form.withdrawalDate,
             description: form.description,
+            indemnificationAccepted: form.indemnificationAccepted,
             signatureAccepted: form.signatureAccepted,
             authorizationVersion: "superior-ach-bank-auth-v2"
           })
@@ -186,6 +181,7 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paymentFlow: form.paymentFlow,
+          indemnificationAccepted: form.indemnificationAccepted,
           authorizationId: authorizationId || undefined,
           customerName: form.customerName,
           customerEmail: form.customerEmail,
@@ -199,7 +195,7 @@ function App() {
                 amountCents: subscriptionAmountCents,
                 interval: form.subscriptionInterval,
                 intervalCount: 1,
-                description: config?.recurring.label || "Recurring consultation subscription",
+                description: form.description + " maintenance and updates",
                 firstBillingDate: form.subscriptionFirstBillingDate
               }
             : { enabled: false }
@@ -280,9 +276,9 @@ function App() {
                 options={{
                   clientSecret,
                   appearance: {
-                    theme: "stripe",
+                    theme: "night",
                     variables: {
-                      colorPrimary: "#0f766e",
+                      colorPrimary: "#ffd400",
                       borderRadius: "6px",
                       fontFamily: "Arial, Helvetica, sans-serif"
                     }
@@ -313,7 +309,6 @@ function BrandHeader({ config }: { config: Config }) {
       <div>
         <p className="eyebrow">Secure payment authorization</p>
         <h1>{config.business.name}</h1>
-        <p>{config.business.address}</p>
       </div>
       <div className="trust-stack" aria-label="Security assurances">
         <span><LockKeyhole size={16} /> TLS encrypted</span>
@@ -387,9 +382,6 @@ function ThankYou({
       {tone === "success" ? <CheckCircle2 size={42} /> : <AlertCircle size={42} />}
       <h1>{heading}</h1>
       <Notice tone={tone} text={message} />
-      <p>
-        Questions? Contact {config.business.supportEmail} or {config.business.supportPhone}.
-      </p>
       <a className="home-link" href="/">Start another checkout</a>
     </section>
   );
@@ -432,13 +424,25 @@ function AuthorizationStep(props: {
     <form onSubmit={onSubmit} className="form-flow">
       <div>
         <p className="eyebrow">Step 1 of 2</p>
-        <h2>Review payment details</h2>
-        <p className="muted">
-          You may continue to payment, or discontinue now. Payment fields are displayed after this
-          step. Bank withdrawals require authorization before the ACH form opens.
-        </p>
+        <h2>Choose your edition</h2>
+        <p className="muted">Today’s payment includes your first month of maintenance and updates.</p>
       </div>
-
+      <div className="editions">
+        {config.editions.map(plan => (
+          <label key={plan.name} className="edition">
+            <input type="radio" name="edition" disabled={submitting}
+              checked={form.description === plan.name}
+              onChange={() => setForm(current => ({ ...current, description: plan.name,
+                amount: String((plan.purchase + plan.monthly) / 100),
+                subscriptionAmount: String(plan.monthly / 100),
+                signatureAccepted: false, subscriptionEnabled: false, indemnificationAccepted: false
+              }))} />
+            <strong>{plan.name.replace("Work Zone OS ", "")}</strong>
+            <span>{money(plan.purchase)} once</span>
+            <small>+ {money(plan.monthly)} / month</small>
+          </label>
+        ))}
+      </div>
       <div className="field-grid">
         <label>
           <span className="label-text"><UserRound size={16} /> Full legal name</span>
@@ -465,33 +469,6 @@ function AuthorizationStep(props: {
             value={form.customerPhone}
             onChange={(event) => update("customerPhone", event.target.value)}
             autoComplete="tel"
-          />
-        </label>
-        <label>
-          <span className="label-text"><DollarSign size={16} /> Amount</span>
-          <input
-            required
-            inputMode="decimal"
-            value={form.amount}
-            onChange={(event) => update("amount", event.target.value)}
-          />
-        </label>
-        <label>
-            <span className="label-text"><CalendarDays size={16} /> Payment initiation date (today)</span>
-          <input
-            required
-              type="date"
-              readOnly
-            value={form.withdrawalDate}
-            onChange={(event) => update("withdrawalDate", event.target.value)}
-          />
-        </label>
-        <label>
-          <span className="label-text"><FileText size={16} /> Payment description</span>
-          <input
-            required
-            value={form.description}
-            onChange={(event) => update("description", event.target.value)}
           />
         </label>
       </div>
@@ -529,7 +506,7 @@ function AuthorizationStep(props: {
       <div className="authorization-copy" role="dialog" aria-labelledby="ach-authorization-heading">
         <h3 id="ach-authorization-heading">ACH debit authorization</h3>
         <p>
-          I authorize Molecular Project Development LLC to initiate an electronic ACH debit from the bank
+          I authorize Work Zone OS to initiate an electronic ACH debit from the bank
           account I provide through Stripe in the amount of <strong>{money(totalCents)}</strong> when
           I submit payment today for{" "}
           {form.description || "the agreed transaction"}. This authorization includes the agreed
@@ -537,7 +514,7 @@ function AuthorizationStep(props: {
           {config.fee.amountCents > 0 ? ` plus ${money(config.fee.amountCents)} for ${config.fee.label}` : ""}.
         </p>
         <p>
-          I further authorize Molecular Project Development LLC to initiate ACH debits for any future
+          I further authorize Work Zone OS to initiate ACH debits for any future
           amounts that I separately agree to pay for subscriptions, renewals, services, or related
           account obligations, and to initiate ACH credits to the same account for refunds,
           reversals, adjustments, or verification deposits and withdrawals used to confirm account
@@ -559,74 +536,29 @@ function AuthorizationStep(props: {
       </div>
       ) : null}
 
-      {config.recurring.enabled ? (
-        <section className="subscription-panel" aria-labelledby="subscription-heading">
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={form.subscriptionEnabled}
-              onChange={(event) => update("subscriptionEnabled", event.target.checked)}
-            />
-            <span>
-              Save my selected payment method and start recurring billing for{" "}
-              <strong>{config.recurring.label}</strong>.
-            </span>
-          </label>
-
-          {form.subscriptionEnabled ? (
-            <div className="subscription-fields">
-              <h3 id="subscription-heading">Recurring billing authorization</h3>
-              <p>
-                I authorize {config.business.name} to automatically charge my saved payment
-                method <strong>{money(subscriptionAmountCents)}</strong> every{" "}
-                {form.subscriptionInterval} beginning{" "}
-                <strong>{weekday(form.subscriptionFirstBillingDate)}</strong>. I understand I may
-                contact support to update or cancel future billing according to the posted terms.
-              </p>
-              <div className="field-grid compact">
-                <label>
-                  <span className="label-text"><DollarSign size={16} /> Recurring amount</span>
-                  <input
-                    required
-                    inputMode="decimal"
-                    value={form.subscriptionAmount}
-                    onChange={(event) => update("subscriptionAmount", event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span className="label-text"><CalendarDays size={16} /> First recurring bill date</span>
-                  <input
-                    required
-                    type="date"
-                    value={form.subscriptionFirstBillingDate}
-                    onChange={(event) => update("subscriptionFirstBillingDate", event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span className="label-text"><FileText size={16} /> Frequency</span>
-                  <select
-                    required
-                    value={form.subscriptionInterval}
-                    onChange={(event) =>
-                      update(
-                        "subscriptionInterval",
-                        event.target.value as AuthorizationForm["subscriptionInterval"]
-                      )
-                    }
-                  >
-                    <option value="day">Daily</option>
-                    <option value="month">Monthly</option>
-                    <option value="week">Weekly</option>
-                    <option value="year">Yearly</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+      <section className="subscription-panel">
+        <label className="check-row">
+          <input type="checkbox" required checked={form.subscriptionEnabled}
+            onChange={event => update("subscriptionEnabled", event.target.checked)} />
+          <span>I authorize Work Zone OS to save my payment method with Stripe and charge
+            <strong> {money(subscriptionAmountCents)} monthly </strong> for maintenance and updates
+            starting {weekday(form.subscriptionFirstBillingDate)} until canceled.</span>
+        </label>
+        {!config.recurring.enabled && <p>Monthly billing is currently unavailable.</p>}
+      </section>
 
       {error && <Notice tone="error" text={error} />}
+
+      <section className="indemnity" aria-labelledby="indemnity-title">
+        <h3 id="indemnity-title">Indemnification</h3>
+        <p id="indemnity-text">By completing this purchase, downloading, or accessing any software, you agree to indemnify, defend, and hold harmless Molecular Project Development LLC DBA Work Zone OS, its officers, directors, employees, agents, affiliates, licensors, and suppliers from and against any and all claims, liabilities, damages, losses, costs, expenses, or fees (including reasonable attorneys' fees) arising from or relating to: (a) your purchase, download, installation, use, or misuse of any mobile or desktop applications, software, or digital products obtained through this website; (b) any data, content, or files you process, store, or transmit using our applications; (c) your violation of our Terms of Service, End User License Agreement (EULA), or any applicable law or regulation; or (d) your infringement of any intellectual property, privacy, or other rights of any third party. Molecular Project Development LLC DBA Work Zone OS reserves the right, at its own expense, to assume the exclusive defense and control of any matter otherwise subject to indemnification by you, in which event you agree to cooperate fully with Molecular Project Development LLC DBA Work Zone OS in asserting any available defenses.</p>
+        <label className="check-row">
+          <input type="checkbox" required aria-describedby="indemnity-text"
+            checked={form.indemnificationAccepted}
+            onChange={(event) => update("indemnificationAccepted", event.target.checked)} />
+          <span>I agree to the indemnification terms above (required).</span>
+        </label>
+      </section>
 
       <div className="button-row">
         <button type="button" className="secondary" onClick={onStop}>
@@ -635,6 +567,7 @@ function AuthorizationStep(props: {
         <button
           type="submit"
           disabled={
+            !form.indemnificationAccepted || !form.subscriptionEnabled || !config.recurring.enabled ||
             submitting ||
             subtotalCents < 50 ||
             (form.paymentFlow === "ach" && !form.signatureAccepted) ||
@@ -696,7 +629,7 @@ function PaymentStep({
       {error && <Notice tone="error" text={error} />}
       <button type="submit" disabled={!stripe || paying}>
         {paying ? <Loader2 className="spin" size={18} /> : <LockKeyhole size={18} />}
-        Submit secure payment
+        Complete purchase
       </button>
     </form>
   );
@@ -714,26 +647,29 @@ function Summary(props: {
     <aside className="summary" aria-label="Payment summary">
       <h2>Payment summary</h2>
       <div className="line-item">
-        <span>{form.description || "Services"}</span>
-        <strong>{money(subtotalCents)}</strong>
+        <span>{form.description}</span>
+        <strong>{money(subtotalCents - subscriptionAmountCents)}</strong>
       </div>
-      <div className="line-item">
+      <div className="line-item"><span>First month of maintenance</span><strong>{money(subscriptionAmountCents)}</strong></div>
+      {config.fee.amountCents > 0 && <div className="line-item">
         <span>{config.fee.label}</span>
         <strong>{money(config.fee.amountCents)}</strong>
-      </div>
+      </div>}
       <div className="total line-item">
-        <span>Total authorized</span>
+        <span>Due today</span>
         <strong>{money(totalCents)}</strong>
       </div>
-      {form.subscriptionEnabled ? (
-        <div className="recurring-summary">
-          <span>Recurring billing</span>
+      <div className="recurring-summary">
+          <span>Monthly maintenance &amp; updates</span>
           <strong>
             {money(subscriptionAmountCents)} / {form.subscriptionInterval}
           </strong>
-          <small>First automatic charge: {weekday(form.subscriptionFirstBillingDate)}</small>
+          <small>Next charge: {weekday(form.subscriptionFirstBillingDate)}</small>
         </div>
-      ) : null}
+      <div className="secure-note">
+        <LockKeyhole size={22} /><strong>Secure payment with Stripe</strong>
+        <p>Stripe encrypts your payment details. We do not store your banking information on our servers. We retain contact and billing records for your subscription.</p>
+      </div>
       <div className="method-list">
         <PaymentMethodLogo brand="visa" label="Visa" />
         <PaymentMethodLogo brand="mastercard" label="Mastercard" />
@@ -746,12 +682,6 @@ function Summary(props: {
         <PaymentMethodLogo brand="ach" label="ACH bank debit" />
         <PaymentMethodLogo brand="instantbank" label="Instant bank verification" />
         <PaymentMethodLogo brand="microdeposit" label="Micro-deposit verification" />
-      </div>
-      <div className="support-box">
-        <Building2 size={18} />
-        <p>
-          Questions? Contact {config.business.supportEmail} or {config.business.supportPhone}.
-        </p>
       </div>
       <nav className="legal-links">
         <a href={config.policies.privacyUrl}>Privacy</a>
@@ -794,7 +724,7 @@ function renderBrandLogo(brand: string) {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="app-shell">{children}</div>;
+  return <div className="app-shell">{children}<footer>© 2026 Molecular Project Development LLC</footer></div>;
 }
 
 function Notice({ tone, text }: { tone: "error" | "success"; text: string }) {
