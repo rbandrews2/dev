@@ -8,6 +8,8 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "check:license": "node scripts/check-activation-config.js",
+    "prebundle:selfhost": "npm run check:license",
+    "test:activation": "node --test scripts/activation.test.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "bundle:selfhost": "node scripts/package-selfhost.js",
